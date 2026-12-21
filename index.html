@@ -629,13 +629,16 @@ window.__KAPI_LOCAL = { getImages: function(part){
  * ============================================================ */
 var KAPI = (function(){
   var EXEC = window.__KAPI_URL || ('https:' + '/' + '/script.google.com/macros/s/AKfycbxDkqk3-KwRyD3ktEV4nqPCL2fb3t8_RynOkbLyiMN5aQhukXDuxkNmKEgUkT-vxGDyfw/exec');
+  var KAPI_RELAY_URL = 'https:' + '/' + '/soft-scene-82bb.kawaitomohiroo.workers.dev';   /* 中つぎのURL（_作り直し用/web版/中つぎを入れる.py が書きかえる。空なら使わない） */
+  var RELAY = window.__KAPI_RELAY || KAPI_RELAY_URL;
+  if (RELAY) RELAY = RELAY.replace(/[/]+$/, '') + '/kyushoku';
   var FNS = ['getBoot','getClass','getImages','childLogin','childSubmit','childRunVote','teacherSetPassword','teacherLogin','teacherChangePassword','getTeacherData','saveClass','deleteRequest','saveBoard','reloadMenu','runStart','runSetOpen'];
   var GETOK = { getBoot:1, getClass:1, getImages:1, childLogin:1, childSubmit:1, childRunVote:1 };
-  var WAIT = { gas:25000, post:25000, get:20000 };
+  var WAIT = { gas:25000, post:25000, get:20000, rpost:25000, rget:20000 };
   var hasGas = false;
   try { hasGas = !!(window.google && google.script && google.script.run); } catch (e) {}
   var LOCAL = window.__KAPI_LOCAL || null;   /* Web版・ファイル版：絵は手元から出す */
-  var routes = (hasGas ? ['gas'] : []).concat(['post', 'get']);
+  var routes = (hasGas ? ['gas'] : []).concat(['post', 'get']).concat(RELAY ? ['rpost', 'rget'] : []);   /* r…＝中つぎ経由（Googleに直接つながない） */
   var good = '';
   try { var s = JSON.parse(localStorage.getItem('kyu_route') || 'null'); if (s && Date.now() - s.t < 86400000 && routes.indexOf(s.r) >= 0) good = s.r; } catch (e) {}
   function remember(r){ if (good === r) return; good = r; try { localStorage.setItem('kyu_route', JSON.stringify({ r: r, t: Date.now() })); } catch (e) {} }
@@ -652,17 +655,18 @@ var KAPI = (function(){
       else ng(new Error('bad'), true);          /* 別のページにすりかわった */
     }, function(e){ ng(e, true); });
   }
-  function viaPost(fn, args, ok, ng){
-    try { read(fetch(EXEC, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', redirect: 'follow', cache: 'no-store' }), ok, ng); }
+  function viaPost(fn, args, ok, ng, base){
+    try { read(fetch(base || EXEC, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', redirect: 'follow', cache: 'no-store' }), ok, ng); }
     catch (e) { ng(e, true); }
   }
-  function viaGet(fn, args, ok, ng){
-    var u = EXEC + '?api=' + fn + '&a=' + encodeURIComponent(JSON.stringify(args)) + '&_=' + Date.now();
+  function viaGet(fn, args, ok, ng, base){
+    var u = (base || EXEC) + '?api=' + fn + '&a=' + encodeURIComponent(JSON.stringify(args)) + '&_=' + Date.now();
     if (!GETOK[fn] || u.length > 6000) { ng(new Error('skip'), true); return; }
     try { read(fetch(u, { credentials: 'omit', redirect: 'follow', cache: 'no-store' }), ok, ng); }
     catch (e) { ng(e, true); }
   }
-  var VIA = { gas: viaGas, post: viaPost, get: viaGet };
+  var VIA = { gas: viaGas, post: viaPost, get: viaGet,
+    rpost: function(fn, args, ok, ng){ viaPost(fn, args, ok, ng, RELAY); }, rget: function(fn, args, ok, ng){ viaGet(fn, args, ok, ng, RELAY); } };
 
   function send(fn, args, ok, ng){
     if (LOCAL && LOCAL[fn]) {
@@ -756,7 +760,7 @@ function fetchImgs(){
     IMG_FAIL = Math.min(IMG_FAIL + 1, 6);
     IMG_T = setTimeout(fetchImgs, 800 * Math.pow(2, IMG_FAIL - 1) + Math.random() * 800);
   }
-  var tm = setTimeout(again, 80000);
+  var tm = setTimeout(again, 120000);
   try {
     KAPI.run().withSuccessHandler(function(r){
       clearTimeout(tm); IMG_BUSY = false; IMG_FAIL = 0; r = r || {};
@@ -783,7 +787,7 @@ function colorOf(g){ return g === '主食' ? 'var(--shu)' : 'var(--oka)'; }
 function call(fn, args, ok, txt, quiet){
   if (!quiet) loading(true, txt || '読みこんでいます…');
   var done = false;
-  var timer = setTimeout(function(){ if (!done) { done = true; if (!quiet) loading(false); netErr(fn, args, ok, txt, quiet); } }, 80000);
+  var timer = setTimeout(function(){ if (!done) { done = true; if (!quiet) loading(false); netErr(fn, args, ok, txt, quiet); } }, 120000);
   try {
     var r = KAPI.run().withSuccessHandler(function(res){
       if (done) return; done = true; clearTimeout(timer); if (!quiet) loading(false); ok(res);
